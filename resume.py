@@ -1,141 +1,132 @@
 import streamlit as st
 import PyPDF2
+import nltk
+import os
 
 # =========================
-# 🧠 Simple Stopwords List
-# (No NLTK dependency)
+# ✅ Setup NLTK safely
 # =========================
-STOP_WORDS = {
-    "a","an","the","and","or","but","if","while","with","to","from","of",
-    "at","by","for","in","on","out","up","down","is","am","are","was","were",
-    "be","been","being","have","has","had","do","does","did","will","would",
-    "shall","should","may","might","must","can","could","as","about","into",
-    "over","after","before","between","through","during","above","below"
-}
+nltk_data_path = os.path.join(os.getcwd(), "nltk_data")
+os.makedirs(nltk_data_path, exist_ok=True)
+nltk.data.path.append(nltk_data_path)
+
+try:
+    nltk.data.find('tokenizers/punkt')
+except LookupError:
+    nltk.download('punkt', download_dir=nltk_data_path)
+
+try:
+    nltk.data.find('corpora/stopwords')
+except LookupError:
+    nltk.download('stopwords', download_dir=nltk_data_path)
+
+from nltk.corpus import stopwords
+from nltk.tokenize import word_tokenize
+
+STOP_WORDS = set(stopwords.words('english'))
 
 # =========================
 # 📄 Extract text from PDF
 # =========================
 def extract_text_from_pdf(file):
-    pdf_reader = PyPDF2.PdfReader(file)
+    reader = PyPDF2.PdfReader(file)
     text = ""
-
-    for page in pdf_reader.pages:
+    for page in reader.pages:
         extracted = page.extract_text()
         if extracted:
             text += extracted
-
     return text
 
-
 # =========================
-# 🧠 Process text (No NLTK)
+# 🧠 Process text
 # =========================
 def process_text(text):
-    words = text.lower().split()
-
-    filtered_words = [
-        w.strip(".,!?:;()[]{}")  # remove punctuation
-        for w in words
+    words = word_tokenize(text.lower())
+    filtered = [
+        w for w in words
         if w.isalnum() and w not in STOP_WORDS
     ]
-
-    return set(filtered_words)
-
+    return set(filtered)
 
 # =========================
-# 📊 Calculate match %
+# 📊 Match calculation
 # =========================
 def calculate_match(resume_text, job_desc):
     resume_words = process_text(resume_text)
     job_words = process_text(job_desc)
 
-    if len(job_words) == 0:
+    if not job_words:
         return 0
 
-    matched_words = resume_words.intersection(job_words)
-    match_percent = (len(matched_words) / len(job_words)) * 100
-
-    return round(match_percent, 2)
-
+    matched = resume_words.intersection(job_words)
+    return round((len(matched) / len(job_words)) * 100, 2)
 
 # =========================
 # 🎨 UI Styling
 # =========================
 st.markdown("""
 <style>
-
-/* Background */
 .stApp {
     background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
     color: white;
 }
 
-/* Title */
 h1 {
-    color: #d4b5ff;
     text-align: center;
-    font-weight: 700;
+    color: #d4b5ff;
 }
 
-/* File uploader */
-[data-testid="stFileUploader"] {
-    background-color: #1e1e2f;
-    border-radius: 12px;
-    padding: 15px;
-    border: 1px solid #7a5cff;
-}
-
-/* Text area */
-textarea {
-    background-color: #1e1e2f !important;
-    color: white !important;
-    border-radius: 10px !important;
-    border: 1px solid #7a5cff !important;
-}
-
-/* Button */
-.stButton > button {
+/* BIG SUBMIT BUTTON */
+div.stButton > button {
+    width: 100%;
+    height: 65px;
+    font-size: 22px;
+    font-weight: bold;
+    border-radius: 14px;
     background: linear-gradient(90deg, #7a5cff, #b388ff);
     color: white;
-    border-radius: 10px;
     border: none;
-    padding: 10px 20px;
-    font-weight: bold;
+    margin-top: 10px;
 }
 
-/* Hover */
-.stButton > button:hover {
-    transform: scale(1.05);
+div.stButton > button:hover {
+    transform: scale(1.03);
 }
-
 </style>
 """, unsafe_allow_html=True)
 
+# =========================
+# 🖥️ UI
+# =========================
+st.title("AI Resume Scanner")
+
+st.subheader("📤 Upload Resume")
+uploaded_file = st.file_uploader("Choose your resume (PDF)", type="pdf")
+
+st.subheader("📝 Job Description")
+job_desc = st.text_area("Paste job description here")
+
+# 🔥 BIG SUBMIT BUTTON
+submit = st.button("🚀 SUBMIT RESUME")
 
 # =========================
-# 🖥️ Streamlit UI
+# ▶️ MAIN LOGIC
 # =========================
-st.title("📄 AI Resume Scanner")
+if submit:
+    if uploaded_file and job_desc:
 
-uploaded_file = st.file_uploader("Upload Resume (PDF)", type="pdf")
-job_desc = st.text_area("Paste Job Description")
+        with st.spinner("Analyzing resume... 🔍"):
+            resume_text = extract_text_from_pdf(uploaded_file)
+            score = calculate_match(resume_text, job_desc)
 
+        st.subheader(f"📊 Match Score: {score}%")
 
-# =========================
-# ▶️ Main Logic
-# =========================
-if uploaded_file is not None and job_desc:
+        if score > 70:
+            st.success("🔥 Excellent match! You're ready to apply.")
+        elif score > 40:
+            st.warning("⚡ Moderate match. Improve keywords.")
+        else:
+            st.error("❌ Low match. Update your resume.")
 
-    with st.spinner("Analyzing resume... 🔍"):
-        resume_text = extract_text_from_pdf(uploaded_file)
-        score = calculate_match(resume_text, job_desc)
-
-    st.subheader(f"Match Score: {score}%")
-
-    if score > 70:
-        st.success("Great match! 🎯")
-    elif score > 40:
-        st.warning("Moderate match 👍")
     else:
-        st.error("Low match ❌")
+        st.warning("⚠️ Please upload resume and enter job description")

@@ -4,21 +4,26 @@ import nltk
 import os
 
 # =========================
-# ✅ Setup NLTK safely
+# ✅ NLTK SETUP (DEPLOYMENT SAFE)
 # =========================
 nltk_data_path = os.path.join(os.getcwd(), "nltk_data")
 os.makedirs(nltk_data_path, exist_ok=True)
 nltk.data.path.append(nltk_data_path)
 
-try:
-    nltk.data.find('tokenizers/punkt')
-except LookupError:
-    nltk.download('punkt', download_dir=nltk_data_path)
+def setup_nltk():
+    resources = [
+        ("tokenizers/punkt", "punkt"),
+        ("tokenizers/punkt_tab", "punkt_tab"),  # ⭐ FIX
+        ("corpora/stopwords", "stopwords")
+    ]
 
-try:
-    nltk.data.find('corpora/stopwords')
-except LookupError:
-    nltk.download('stopwords', download_dir=nltk_data_path)
+    for path, name in resources:
+        try:
+            nltk.data.find(path)
+        except LookupError:
+            nltk.download(name, download_dir=nltk_data_path)
+
+setup_nltk()
 
 from nltk.corpus import stopwords
 from nltk.tokenize import word_tokenize
@@ -31,10 +36,12 @@ STOP_WORDS = set(stopwords.words('english'))
 def extract_text_from_pdf(file):
     reader = PyPDF2.PdfReader(file)
     text = ""
+
     for page in reader.pages:
         extracted = page.extract_text()
         if extracted:
             text += extracted
+
     return text
 
 # =========================
@@ -42,10 +49,12 @@ def extract_text_from_pdf(file):
 # =========================
 def process_text(text):
     words = word_tokenize(text.lower())
+
     filtered = [
-        w for w in words
-        if w.isalnum() and w not in STOP_WORDS
+        word for word in words
+        if word.isalnum() and word not in STOP_WORDS
     ]
+
     return set(filtered)
 
 # =========================
@@ -55,11 +64,13 @@ def calculate_match(resume_text, job_desc):
     resume_words = process_text(resume_text)
     job_words = process_text(job_desc)
 
-    if not job_words:
+    if len(job_words) == 0:
         return 0
 
     matched = resume_words.intersection(job_words)
-    return round((len(matched) / len(job_words)) * 100, 2)
+
+    score = (len(matched) / len(job_words)) * 100
+    return round(score, 2)
 
 # =========================
 # 🎨 UI Styling
@@ -76,7 +87,7 @@ h1 {
     color: #d4b5ff;
 }
 
-/* BIG SUBMIT BUTTON */
+/* Button Styling */
 div.stButton > button {
     width: 100%;
     height: 65px;
@@ -98,7 +109,7 @@ div.stButton > button:hover {
 # =========================
 # 🖥️ UI
 # =========================
-st.title("AI Resume Scanner")
+st.title("🚀 AI Resume Scanner")
 
 st.subheader("📤 Upload Resume")
 uploaded_file = st.file_uploader("Choose your resume (PDF)", type="pdf")
@@ -106,8 +117,7 @@ uploaded_file = st.file_uploader("Choose your resume (PDF)", type="pdf")
 st.subheader("📝 Job Description")
 job_desc = st.text_area("Paste job description here")
 
-# 🔥 BIG SUBMIT BUTTON
-submit = st.button("🚀 SUBMIT RESUME")
+submit = st.button("🔥 SUBMIT RESUME")
 
 # =========================
 # ▶️ MAIN LOGIC

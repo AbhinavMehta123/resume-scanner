@@ -1,32 +1,17 @@
 import streamlit as st
 import PyPDF2
-import nltk
-import os
 
 # =========================
-# ✅ Setup NLTK safely
+# 🧠 Simple Stopwords List
+# (No NLTK dependency)
 # =========================
-
-nltk_data_path = os.path.join(os.getcwd(), "nltk_data")
-os.makedirs(nltk_data_path, exist_ok=True)
-nltk.data.path.append(nltk_data_path)
-
-# Download only if not already present
-try:
-    nltk.data.find('tokenizers/punkt')
-except LookupError:
-    nltk.download('punkt', download_dir=nltk_data_path)
-
-try:
-    nltk.data.find('corpora/stopwords')
-except LookupError:
-    nltk.download('stopwords', download_dir=nltk_data_path)
-
-from nltk.corpus import stopwords
-from nltk.tokenize import word_tokenize
-
-# Cache stopwords (performance boost)
-STOP_WORDS = set(stopwords.words('english'))
+STOP_WORDS = {
+    "a","an","the","and","or","but","if","while","with","to","from","of",
+    "at","by","for","in","on","out","up","down","is","am","are","was","were",
+    "be","been","being","have","has","had","do","does","did","will","would",
+    "shall","should","may","might","must","can","could","as","about","into",
+    "over","after","before","between","through","during","above","below"
+}
 
 # =========================
 # 📄 Extract text from PDF
@@ -34,22 +19,27 @@ STOP_WORDS = set(stopwords.words('english'))
 def extract_text_from_pdf(file):
     pdf_reader = PyPDF2.PdfReader(file)
     text = ""
+
     for page in pdf_reader.pages:
         extracted = page.extract_text()
         if extracted:
             text += extracted
+
     return text
 
 
 # =========================
-# 🧠 Process text
+# 🧠 Process text (No NLTK)
 # =========================
 def process_text(text):
-    words = word_tokenize(text.lower())
+    words = text.lower().split()
+
     filtered_words = [
-        w for w in words
+        w.strip(".,!?:;()[]{}")  # remove punctuation
+        for w in words
         if w.isalnum() and w not in STOP_WORDS
     ]
+
     return set(filtered_words)
 
 
@@ -124,7 +114,7 @@ textarea {
 
 
 # =========================
-# 🖥️ Streamlit App UI
+# 🖥️ Streamlit UI
 # =========================
 st.title("📄 AI Resume Scanner")
 
@@ -143,7 +133,6 @@ if uploaded_file is not None and job_desc:
 
     st.subheader(f"Match Score: {score}%")
 
-    # Result feedback
     if score > 70:
         st.success("Great match! 🎯")
     elif score > 40:
